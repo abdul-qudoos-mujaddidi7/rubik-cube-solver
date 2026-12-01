@@ -26,8 +26,10 @@ import {
   PARITY_MOVE,
   cornerParity,
   initTables,
+  solve,
   tables,
 } from './twophase.mjs';
+import { initOrientations, inverseCube, reverseInverse } from './orient.mjs';
 
 /** Longest phase-1 prefix worth searching: Kociemba's phase 1 never needs more than 12 moves. */
 export const MAX_PHASE1 = 12;
@@ -156,6 +158,48 @@ export function search(cube, { nodes = 3_000_000, maxLength = 22, maxPhase1 = MA
   for (let d1 = 0; d1 <= cap && !out; d1++) phase1(0, d1, flip0, twist0, slice0, 6);
 
   return { moves: best, nodes: spent > nodes ? nodes : spent, exhausted: !out };
+}
+
+/**
+ * The shortest verified answer a fixed budget can find for `cube`, searched over equivalent cubes: the cube itself,
+ * its inverse, and the rotations `initOrientations()` verified. {moves, from, variants}.
+ *
+ * Every search is asked only for an answer shorter than the best one held, so the later ones cost less the better the
+ * early ones do. A translated answer is replayed on the original cube before it can replace the best one, and a
+ * candidate that fails that replay is dropped, never used: the fallback always remains.
+ */
+export function bestOf(cube, opts = {}) {
+  const {
+    nodes = 3_000_000,
+    rotationNodes = 3_000_000,
+    maxLength = 22,
+    rotations = initOrientations(),
+  } = opts;
+
+  const variants = [];
+  let best = solve(cube, { maxLength, first: true }).moves ?? [];
+  const why = check(cube, best);
+  if (why !== null) throw new Error(`the fallback answer failed its own check (${why})`);
+  let from = 'fallback';
+  variants.push({ from, length: best.length, nodes: 0 });
+  if (best.length === 0) return { moves: best, from, variants };
+
+  /** Searches `target`, translates what it finds, and keeps it only if it is shorter and solves `cube`. */
+  const run = (label, target, budget, translate) => {
+    const r = search(target, { nodes: budget, maxLength: Math.min(maxLength, best.length - 1) });
+    const moves = r.moves === null ? null : translate(r.moves);
+    variants.push({ from: label, length: moves === null ? null : moves.length, nodes: r.nodes });
+    if (moves === null || moves.length >= best.length) return;
+    if (check(cube, moves) !== null) return;
+    best = moves;
+    from = label;
+  };
+
+  run('original', cube, nodes, (moves) => moves);
+  run('inverse', inverseCube(cube), nodes, reverseInverse);
+  for (const r of rotations) run(r.name, r.cube(cube), rotationNodes, r.unrotate);
+
+  return { moves: best, from, variants };
 }
 
 /**
