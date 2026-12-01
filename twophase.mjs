@@ -118,7 +118,7 @@ function permutationIndex(corners, start, end, fromEnd = false) {
   };
 }
 
-const COORD = {
+export const COORD = {
   twist: {
     set(cube, twist) {
       let parity = 0;
@@ -162,7 +162,7 @@ const COORD = {
   FRtoBR: permutationIndex(false, 8, 11, true),
 };
 
-const cornerParity = (cube) => {
+export const cornerParity = (cube) => {
   let s = 0;
   for (let i = 7; i >= 1; i--) for (let j = i - 1; j >= 0; j--) if (cube.cp[j] > cube.cp[i]) s++;
   return s % 2;
@@ -173,33 +173,40 @@ const cornerParity = (cube) => {
 const N_TWIST = 2187;
 const N_FLIP = 2048;
 const N_FRtoBR = 11880;
-const N_SLICE1 = 495;
-const N_SLICE2 = 24;
+export const N_SLICE1 = 495;
+export const N_SLICE2 = 24;
 const N_URFtoDLF = 20160;
 const N_URtoDF = 20160;
 const N_URtoUL = 1320;
 const N_UBtoDF = 1320;
 const N_PARITY = 2;
 
-const PARITY_MOVE = [
+export const PARITY_MOVE = [
   [1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1],
   [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
 ];
 
 /** Phase 2's moves: U, U2, U', R2, F2, D, D2, D', L2, B2. */
-const MOVES2 = [0, 1, 2, 4, 7, 9, 10, 11, 13, 16];
-const IN_MOVES2 = new Uint8Array(18);
+export const MOVES2 = [0, 1, 2, 4, 7, 9, 10, 11, 13, 16];
+export const IN_MOVES2 = new Uint8Array(18);
 for (const m of MOVES2) IN_MOVES2[m] = 1;
 
 /** The moves allowed after a move of face f (no face twice running, opposite faces only in the order U D, R L, F B). */
-const NEXT1 = Array.from({ length: 7 }, (_, last) => {
+export const NEXT1 = Array.from({ length: 7 }, (_, last) => {
   const out = [];
   for (let face = 0; face < 6; face++) if (last === 6 || (face !== last && face !== last - 3)) for (let p = 0; p < 3; p++) out.push(face * 3 + p);
   return Int8Array.from(out);
 });
-const NEXT2 = Array.from({ length: 7 }, (_, last) => Int8Array.from(MOVES2.filter((m) => last === 6 || (((m / 3) | 0) !== last && ((m / 3) | 0) !== last - 3))));
+export const NEXT2 = Array.from({ length: 7 }, (_, last) => Int8Array.from(MOVES2.filter((m) => last === 6 || (((m / 3) | 0) !== last && ((m / 3) | 0) !== last - 3))));
 
 const T = {};
+
+/** The tables initTables() builds, for a driver that reuses them: {twist, flip, FRtoBR, URFtoDLF, URtoDF, URtoUL,
+ * UBtoDF, merge, sliceTwist, sliceFlip, sliceURFtoDLFParity, sliceURtoDFParity}. */
+export function tables() {
+  initTables();
+  return T;
+}
 
 function moveTable(corners, coord, size) {
   const table = new Int32Array(size * 18);
